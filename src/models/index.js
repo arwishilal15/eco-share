@@ -1,3 +1,4 @@
+// Model associations - User, Item, Rental
 const sequelize = require('../config/database');
 const User = require('./User');
 const Item = require('./Item');
