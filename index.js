@@ -1,3 +1,4 @@
+// Entry point - Eco-Share API Server
 require('dotenv').config();
 require('express-async-errors');
 
