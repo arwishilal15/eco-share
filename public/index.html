@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eco-Share</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #f1f5f9; }
+    .navbar { background: #1e293b; padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+    .navbar h1 { color: #22c55e; font-size: 24px; }
+    .navbar span { color: #94a3b8; font-size: 14px; }
+    #logout-btn { display: none; background: #ef4444; color: white; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; }
+    .container { max-width: 900px; margin: 40px auto; padding: 0 20px; }
+    .card { background: #1e293b; border-radius: 16px; padding: 30px; margin-bottom: 24px; border: 1px solid #334155; }
+    h2 { color: #22c55e; margin-bottom: 20px; font-size: 20px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 24px; }
+    .tab { padding: 10px 24px; border-radius: 8px; border: 1px solid #334155; background: transparent; color: #94a3b8; cursor: pointer; font-size: 14px; }
+    .tab.active { background: #22c55e; color: white; border-color: #22c55e; }
+    .form-group { margin-bottom: 16px; }
+    label { display: block; color: #94a3b8; font-size: 14px; margin-bottom: 6px; }
+    input, select, textarea { width: 100%; padding: 10px 14px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; color: #f1f5f9; font-size: 14px; }
+    input:focus, select:focus { outline: none; border-color: #22c55e; }
+    button[type=submit] { width: 100%; padding: 12px; background: #22c55e; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; margin-top: 8px; }
+    button[type=submit]:hover { background: #16a34a; }
+    .alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; display: none; }
+    .alert.success { background: #16a34a22; border: 1px solid #22c55e; color: #22c55e; }
+    .alert.error { background: #dc262622; border: 1px solid #ef4444; color: #f87171; }
+    .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+    .item-card { background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 20px; }
+    .item-card h3 { color: #f1f5f9; margin-bottom: 8px; }
+    .item-card p { color: #94a3b8; font-size: 13px; margin-bottom: 4px; }
+    .price { color: #22c55e; font-weight: bold; font-size: 16px; margin: 10px 0; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; }
+    .available { background: #16a34a22; color: #22c55e; border: 1px solid #22c55e; }
+    .unavailable { background: #dc262622; color: #f87171; border: 1px solid #ef4444; }
+    .rent-btn { width: 100%; padding: 8px; background: #0ea5e9; color: white; border: none; border-radius: 8px; cursor: pointer; margin-top: 10px; font-size: 13px; }
+    .section { display: none; }
+    .section.active { display: block; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; padding: 12px; color: #22c55e; border-bottom: 1px solid #334155; font-size: 14px; }
+    td { padding: 12px; color: #94a3b8; border-bottom: 1px solid #1e293b; font-size: 13px; }
+    .status-pending { color: #fbbf24; }
+    .status-active { color: #22c55e; }
+    .status-completed { color: #94a3b8; }
+    .status-cancelled { color: #f87171; }
+  </style>
+</head>
+<body>
+  <div class="navbar">
+    <h1>🌱 Eco-Share</h1>
+    <div>
+      <span id="user-info"></span>
+      <button id="logout-btn" onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- AUTH SECTION -->
+    <div id="auth-section" class="section active">
+      <div class="card" style="max-width:420px;margin:0 auto;">
+        <div class="tabs">
+          <button class="tab active" onclick="switchTab('login')">Login</button>
+          <button class="tab" onclick="switchTab('register')">Register</button>
+        </div>
+        <div id="auth-alert" class="alert"></div>
+
+        <!-- Login Form -->
+        <div id="login-form">
+          <h2>Login</h2>
+          <div class="form-group"><label>Email</label><input type="email" id="login-email" placeholder="email@gmail.com"></div>
+          <div class="form-group"><label>Password</label><input type="password" id="login-password" placeholder="password"></div>
+          <button type="submit" onclick="login()">Login</button>
+        </div>
+
+        <!-- Register Form -->
+        <div id="register-form" style="display:none;">
+          <h2>Register</h2>
+          <div class="form-group"><label>Nama</label><input type="text" id="reg-name" placeholder="Nama lengkap"></div>
+          <div class="form-group"><label>Email</label><input type="email" id="reg-email" placeholder="email@gmail.com"></div>
+          <div class="form-group"><label>Password</label><input type="password" id="reg-password" placeholder="password"></div>
+          <div class="form-group"><label>Role</label>
+            <select id="reg-role">
+              <option value="penyewa">Penyewa</option>
+              <option value="pemilik">Pemilik</option>
+            </select>
+          </div>
+          <div class="form-group"><label>No. HP</label><input type="text" id="reg-phone" placeholder="08xxxxxxxxxx"></div>
+          <button type="submit" onclick="register()">Register</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DASHBOARD SECTION -->
+    <div id="dashboard-section" class="section">
+      <div class="tabs">
+        <button class="tab active" onclick="switchSection('items')">🛒 Barang</button>
+        <button class="tab" id="my-items-tab" style="display:none" onclick="switchSection('my-items')">📦 Barang Saya</button>
+        <button class="tab" onclick="switchSection('rentals')">📋 Peminjaman</button>
+      </div>
+
+      <!-- Items Section -->
+      <div id="items-section" class="section active">
+        <div class="card">
+          <h2>Daftar Barang Tersedia</h2>
+          <div id="items-grid" class="item-grid"></div>
+        </div>
+      </div>
+
+      <!-- My Items Section (pemilik) -->
+      <div id="my-items-section" class="section">
+        <div class="card">
+          <h2>Tambah Barang</h2>
+          <div id="item-alert" class="alert"></div>
+          <div class="form-group"><label>Nama Barang</label><input type="text" id="item-name" placeholder="Nama barang"></div>
+          <div class="form-group"><label>Deskripsi</label><input type="text" id="item-desc" placeholder="Deskripsi barang"></div>
+          <div class="form-group"><label>Kategori</label><input type="text" id="item-category" placeholder="Laptop, Kamera, dll"></div>
+          <div class="form-group"><label>Harga/Hari (Rp)</label><input type="number" id="item-price" placeholder="50000"></div>
+          <div class="form-group"><label>Stok</label><input type="number" id="item-stock" placeholder="1"></div>
+          <button type="submit" onclick="addItem()">Tambah Barang</button>
+        </div>
+        <div class="card">
+          <h2>Barang Saya</h2>
+          <div id="my-items-grid" class="item-grid"></div>
+        </div>
+      </div>
+
+      <!-- Rentals Section -->
+      <div id="rentals-section" class="section">
+        <div class="card">
+          <h2>Riwayat Peminjaman</h2>
+          <table>
+            <thead><tr><th>Barang</th><th>Mulai</th><th>Selesai</th><th>Total</th><th>Status</th></tr></thead>
+            <tbody id="rentals-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rent Modal -->
+  <div id="rent-modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:#00000088;z-index:100;align-items:center;justify-content:center;">
+    <div class="card" style="max-width:400px;width:90%;">
+      <h2>Buat Peminjaman</h2>
+      <div id="rent-alert" class="alert"></div>
+      <input type="hidden" id="rent-item-id">
+      <div class="form-group"><label>Tanggal Mulai</label><input type="date" id="rent-start"></div>
+      <div class="form-group"><label>Tanggal Selesai</label><input type="date" id="rent-end"></div>
+      <div class="form-group"><label>Catatan</label><input type="text" id="rent-notes" placeholder="Opsional"></div>
+      <div style="display:flex;gap:10px;">
+        <button type="submit" onclick="submitRental()">Pinjam</button>
+        <button type="button" onclick="closeModal()" style="background:#475569;">Batal</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = 'http://localhost:3000/api';
+    let token = localStorage.getItem('token');
+    let user = JSON.parse(localStorage.getItem('user') || 'null');
+
+    if (token && user) showDashboard();
+
+    function showAlert(id, msg, type) {
+      const el = document.getElementById(id);
+      el.textContent = msg;
+      el.className = `alert ${type}`;
+      el.style.display = 'block';
+      setTimeout(() => el.style.display = 'none', 4000);
+    }
+
+    function switchTab(tab) {
+      document.getElementById('login-form').style.display = tab === 'login' ? 'block' : 'none';
+      document.getElementById('register-form').style.display = tab === 'register' ? 'block' : 'none';
+      document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', (tab === 'login' && i === 0) || (tab === 'register' && i === 1)));
+    }
+
+    function switchSection(name) {
+      document.querySelectorAll('#dashboard-section .section').forEach(s => s.classList.remove('active'));
+      document.getElementById(`${name}-section`).classList.add('active');
+      document.querySelectorAll('#dashboard-section .tab').forEach(t => t.classList.remove('active'));
+      event.target.classList.add('active');
+      if (name === 'items') loadItems();
+      if (name === 'my-items') { loadItems(); loadMyItems(); }
+      if (name === 'rentals') loadRentals();
+    }
+
+    async function login() {
+      const res = await fetch(`${API}/auth/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: document.getElementById('login-email').value, password: document.getElementById('login-password').value })
+      });
+      const data = await res.json();
+      if (data.success) {
+        token = data.data.token; user = data.data.user;
+        localStorage.setItem('token', token); localStorage.setItem('user', JSON.stringify(user));
+        showDashboard();
+      } else showAlert('auth-alert', data.message, 'error');
+    }
+
+    async function register() {
+      const res = await fetch(`${API}/auth/register`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: document.getElementById('reg-name').value, email: document.getElementById('reg-email').value, password: document.getElementById('reg-password').value, role: document.getElementById('reg-role').value, phone: document.getElementById('reg-phone').value })
+      });
+      const data = await res.json();
+      if (data.success) showAlert('auth-alert', 'Registrasi berhasil! Silakan login.', 'success');
+      else showAlert('auth-alert', data.message, 'error');
+    }
+
+    function showDashboard() {
+      document.getElementById('auth-section').classList.remove('active');
+      document.getElementById('dashboard-section').classList.add('active');
+      document.getElementById('user-info').textContent = `👤 ${user.name} (${user.role}) `;
+      document.getElementById('logout-btn').style.display = 'inline-block';
+      if (user.role === 'pemilik') document.getElementById('my-items-tab').style.display = 'inline-block';
+      loadItems();
+    }
+
+    function logout() {
+      localStorage.clear(); token = null; user = null;
+      document.getElementById('auth-section').classList.add('active');
+      document.getElementById('dashboard-section').classList.remove('active');
+      document.getElementById('logout-btn').style.display = 'none';
+      document.getElementById('user-info').textContent = '';
+    }
+
+    async function loadItems() {
+      const res = await fetch(`${API}/items`);
+      const data = await res.json();
+      const grid = document.getElementById('items-grid');
+      grid.innerHTML = data.data.map(item => `
+        <div class="item-card">
+          <h3>${item.name}</h3>
+          <p>${item.description || ''}</p>
+          <p>📦 Kategori: ${item.category || '-'}</p>
+          <p>👤 Pemilik: ${item.owner?.name || '-'}</p>
+          <p>📊 Stok: ${item.stock}</p>
+          <div class="price">Rp ${Number(item.price_per_day).toLocaleString()}/hari</div>
+          <span class="badge ${item.status}">${item.status}</span>
+          ${user?.role === 'penyewa' && item.status === 'available' ? `<button class="rent-btn" onclick="openModal(${item.id})">Pinjam Sekarang</button>` : ''}
+        </div>
+      `).join('');
+    }
+
+    async function loadMyItems() {
+      const res = await fetch(`${API}/items/my/list`, { headers: { Authorization: `Bearer ${token}` } });
+      const data = await res.json();
+      document.getElementById('my-items-grid').innerHTML = data.data.map(item => `
+        <div class="item-card">
+          <h3>${item.name}</h3>
+          <p>${item.category || '-'}</p>
+          <div class="price">Rp ${Number(item.price_per_day).toLocaleString()}/hari</div>
+          <span class="badge ${item.status}">${item.status}</span>
+          <p style="margin-top:8px">Stok: ${item.stock}</p>
+        </div>
+      `).join('');
+    }
+
+    async function addItem() {
+      const res = await fetch(`${API}/items`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ name: document.getElementById('item-name').value, description: document.getElementById('item-desc').value, category: document.getElementById('item-category').value, price_per_day: document.getElementById('item-price').value, stock: document.getElementById('item-stock').value })
+      });
+      const data = await res.json();
+      if (data.success) { showAlert('item-alert', 'Barang berhasil ditambahkan!', 'success'); loadMyItems(); loadItems(); }
+      else showAlert('item-alert', data.message, 'error');
+    }
+
+    async function loadRentals() {
+      const url = user.role === 'penyewa' ? `${API}/rentals/my` : `${API}/rentals/owner`;
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      const data = await res.json();
+      document.getElementById('rentals-table').innerHTML = data.data.map(r => `
+        <tr>
+          <td>${r.item?.name || '-'}</td>
+          <td>${r.start_date}</td>
+          <td>${r.end_date}</td>
+          <td>Rp ${Number(r.total_cost).toLocaleString()}</td>
+          <td><span class="status-${r.status}">${r.status}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    function openModal(itemId) {
+      document.getElementById('rent-item-id').value = itemId;
+      document.getElementById('rent-modal').style.display = 'flex';
+    }
+
+    function closeModal() {
+      document.getElementById('rent-modal').style.display = 'none';
+    }
+
+    async function submitRental() {
+      const res = await fetch(`${API}/rentals`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ item_id: document.getElementById('rent-item-id').value, start_date: document.getElementById('rent-start').value, end_date: document.getElementById('rent-end').value, notes: document.getElementById('rent-notes').value })
+      });
+      const data = await res.json();
+      if (data.success) { showAlert('rent-alert', 'Peminjaman berhasil!', 'success'); setTimeout(closeModal, 1500); loadItems(); }
+      else showAlert('rent-alert', data.message, 'error');
+    }
+  </script>
+</body>
+</html>
