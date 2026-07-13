@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notification'
 import itemService from '@/services/itemService'
@@ -11,19 +11,25 @@ const notif = useNotificationStore()
 
 const items = ref([])
 const loading = ref(true)
-const search = ref('')
 
 const showModal = ref(false)
 const selectedItem = ref(null)
-const checkingStock = ref(false)
+const refreshingStock = ref(false)
 const submitting = ref(false)
-const rentForm = ref({ tanggalPinjam: '', tanggalKembali: '', catatan: '' })
+const rentForm = ref({ start_date: '', end_date: '', notes: '' })
 
 async function fetchItems() {
   loading.value = true
   try {
-    const { data } = await itemService.getAll({ q: search.value })
-    items.value = data.items || data // fleksibel terhadap bentuk response API
+    if (auth.isPemilik) {
+      // Pemilik lihat SEMUA barang miliknya (termasuk yang stoknya habis)
+      const { data } = await itemService.getMyItems()
+      items.value = data
+    } else {
+      // Penyewa lihat barang yang tersedia (publik)
+      const { data } = await itemService.getAll()
+      items.value = data
+    }
   } finally {
     loading.value = false
   }
@@ -32,17 +38,17 @@ async function fetchItems() {
 async function openRentModal(item) {
   selectedItem.value = item
   showModal.value = true
-  rentForm.value = { tanggalPinjam: '', tanggalKembali: '', catatan: '' }
+  rentForm.value = { start_date: '', end_date: '', notes: '' }
 
-  // Pengecekan ketersediaan stok secara otomatis sebelum user mengisi form
-  checkingStock.value = true
+  // Ambil ulang data barang terbaru (cek stok real-time) sebelum form diisi
+  refreshingStock.value = true
   try {
-    const { data } = await itemService.checkAvailability(item.id)
-    selectedItem.value = { ...item, stokTersedia: data.stokTersedia ?? data.available }
+    const { data } = await itemService.getById(item.id)
+    selectedItem.value = data
   } catch (e) {
-    // biarkan unified handler yang menampilkan errornya
+    // unified handler
   } finally {
-    checkingStock.value = false
+    refreshingStock.value = false
   }
 }
 
@@ -52,17 +58,17 @@ function closeModal() {
 }
 
 async function submitRent() {
-  if (!selectedItem.value?.stokTersedia) {
+  if (!selectedItem.value?.stock || selectedItem.value.stock <= 0) {
     notif.error('Stok barang tidak tersedia saat ini.')
     return
   }
   submitting.value = true
   try {
     await transactionService.create({
-      itemId: selectedItem.value.id,
-      tanggalPinjam: rentForm.value.tanggalPinjam,
-      tanggalKembali: rentForm.value.tanggalKembali,
-      catatan: rentForm.value.catatan
+      item_id: selectedItem.value.id,
+      start_date: rentForm.value.start_date,
+      end_date: rentForm.value.end_date,
+      notes: rentForm.value.notes
     })
     notif.success('Pengajuan peminjaman berhasil dikirim!')
     closeModal()
@@ -75,7 +81,7 @@ async function submitRent() {
 }
 
 async function deleteItem(item) {
-  if (!confirm(`Hapus barang "${item.nama}"?`)) return
+  if (!confirm(`Hapus barang "${item.name}"?`)) return
   try {
     await itemService.remove(item.id)
     notif.success('Barang berhasil dihapus.')
@@ -91,33 +97,29 @@ onMounted(fetchItems)
 <template>
   <div>
     <div class="header-row">
-      <h2>Daftar Barang</h2>
-      <input
-        v-model="search"
-        @keyup.enter="fetchItems"
-        placeholder="Cari barang..."
-        class="search-input"
-      />
+      <h2>{{ auth.isPemilik ? 'Barang Saya' : 'Daftar Barang Tersedia' }}</h2>
     </div>
 
     <LoadingSpinner v-if="loading" label="Memuat daftar barang..." />
 
     <div v-else class="grid">
       <div v-for="item in items" :key="item.id" class="card item-card">
-        <h3>{{ item.nama }}</h3>
-        <p class="desc">{{ item.deskripsi }}</p>
+        <h3>{{ item.name }}</h3>
+        <p v-if="item.category" class="category">{{ item.category }}</p>
+        <p class="desc">{{ item.description }}</p>
+        <p class="price">Rp {{ Number(item.price_per_day).toLocaleString('id-ID') }} / hari</p>
         <span
           class="badge"
-          :class="item.stok > 0 ? 'badge-available' : 'badge-unavailable'"
+          :class="item.stock > 0 ? 'badge-available' : 'badge-unavailable'"
         >
-          {{ item.stok > 0 ? `Tersedia (${item.stok})` : 'Stok Habis' }}
+          {{ item.stock > 0 ? `Tersedia (${item.stock})` : 'Stok Habis' }}
         </span>
 
         <div class="item-actions">
           <button
             v-if="auth.isPenyewa"
             class="btn btn-primary"
-            :disabled="item.stok <= 0"
+            :disabled="item.stock <= 0"
             @click="openRentModal(item)"
           >
             Pinjam
@@ -137,36 +139,36 @@ onMounted(fetchItems)
     <!-- Modal Peminjaman -->
     <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
       <div class="card modal-box">
-        <h3>Pinjam: {{ selectedItem?.nama }}</h3>
+        <h3>Pinjam: {{ selectedItem?.name }}</h3>
 
-        <LoadingSpinner v-if="checkingStock" label="Mengecek ketersediaan stok..." />
+        <LoadingSpinner v-if="refreshingStock" label="Mengecek ketersediaan stok..." />
         <template v-else>
           <span
             class="badge"
-            :class="selectedItem?.stokTersedia ? 'badge-available' : 'badge-unavailable'"
+            :class="selectedItem?.stock > 0 ? 'badge-available' : 'badge-unavailable'"
           >
-            {{ selectedItem?.stokTersedia ? 'Stok tersedia' : 'Stok tidak tersedia' }}
+            {{ selectedItem?.stock > 0 ? `Stok tersedia (${selectedItem.stock})` : 'Stok tidak tersedia' }}
           </span>
 
           <form @submit.prevent="submitRent" style="margin-top:1rem">
             <div class="form-group">
-              <label>Tanggal Pinjam</label>
-              <input type="date" v-model="rentForm.tanggalPinjam" required />
+              <label>Tanggal Mulai</label>
+              <input type="date" v-model="rentForm.start_date" required />
             </div>
             <div class="form-group">
-              <label>Tanggal Kembali</label>
-              <input type="date" v-model="rentForm.tanggalKembali" required />
+              <label>Tanggal Selesai</label>
+              <input type="date" v-model="rentForm.end_date" required />
             </div>
             <div class="form-group">
               <label>Catatan (opsional)</label>
-              <textarea v-model="rentForm.catatan" rows="2"></textarea>
+              <textarea v-model="rentForm.notes" rows="2"></textarea>
             </div>
             <div class="modal-actions">
               <button type="button" class="btn btn-secondary" @click="closeModal">Batal</button>
               <button
                 type="submit"
                 class="btn btn-primary"
-                :disabled="submitting || !selectedItem?.stokTersedia"
+                :disabled="submitting || !selectedItem?.stock || selectedItem.stock <= 0"
               >
                 {{ submitting ? 'Mengirim...' : 'Ajukan Peminjaman' }}
               </button>
@@ -187,13 +189,9 @@ onMounted(fetchItems)
   gap: 0.75rem;
   margin-bottom: 1rem;
 }
-.search-input {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #d0d7de;
-  border-radius: 6px;
-  min-width: 200px;
-}
+.item-card .category { color: #1b5e3a; font-size: 0.78rem; font-weight: 600; margin: 0.1rem 0; }
 .item-card .desc { color: #666; font-size: 0.85rem; min-height: 2.5em; }
+.item-card .price { font-weight: 700; font-size: 0.9rem; margin: 0.3rem 0; }
 .item-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap; }
 .modal-overlay {
   position: fixed; inset: 0;

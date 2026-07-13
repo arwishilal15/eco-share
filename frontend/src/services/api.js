@@ -22,7 +22,16 @@ api.interceptors.request.use((config) => {
 // Interceptor response: SEMUA error di-normalisasi jadi 1 bentuk yang seragam,
 // biar tiap halaman/komponen tidak perlu re-parsing struktur error API sendiri-sendiri.
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Backend Eco-Share selalu membungkus hasil sukses sebagai
+    // { success, message, data }. Kita unwrap di sini biar seluruh
+    // kode pemanggil (services/views) cukup pakai `data` langsung,
+    // tanpa perlu tau soal pembungkus ini di banyak tempat.
+    if (response.data && typeof response.data === 'object' && 'data' in response.data) {
+      response.data = response.data.data
+    }
+    return response
+  },
   (error) => {
     const normalized = normalizeError(error)
 

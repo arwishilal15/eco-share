@@ -1,22 +1,24 @@
 import api from './api'
 
+// Backend Eco-Share menyebut ini "rental", endpointnya /api/rentals,
+// dan aksesnya beda jalur untuk penyewa vs pemilik (lihat rental.routes.js):
+//   POST   /rentals          -> khusus penyewa, buat pengajuan baru
+//   GET    /rentals/my       -> khusus penyewa, riwayat miliknya
+//   GET    /rentals/owner    -> khusus pemilik, semua pengajuan ke barangnya
+//   PATCH  /rentals/:id/status -> khusus pemilik, ubah status
+// Status yang valid: 'pending' | 'active' | 'completed' | 'cancelled'
 export default {
-  // Membuat transaksi peminjaman baru.
-  // Backend (service layer) yang bertanggung jawab final terhadap validasi stok,
-  // tapi frontend tetap cek availability dulu (fail-fast) sebelum submit.
   create(payload) {
-    // payload: { itemId, tanggalPinjam, tanggalKembali, catatan }
-    return api.post('/transactions', payload)
+    // payload: { item_id, start_date, end_date, notes }
+    return api.post('/rentals', payload)
   },
-  getHistory(params = {}) {
-    // Riwayat transaksi sesuai role: penyewa lihat miliknya, pemilik lihat barangnya
-    return api.get('/transactions', { params })
+  getMyRentals() {
+    return api.get('/rentals/my')
   },
-  getById(id) {
-    return api.get(`/transactions/${id}`)
+  getOwnerRentals() {
+    return api.get('/rentals/owner')
   },
   updateStatus(id, status) {
-    // status: 'approved' | 'rejected' | 'returned' - khusus role 'pemilik'
-    return api.patch(`/transactions/${id}/status`, { status })
+    return api.patch(`/rentals/${id}/status`, { status })
   }
 }

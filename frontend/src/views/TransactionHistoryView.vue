@@ -8,32 +8,35 @@ import LoadingSpinner from '@/components/LoadingSpinner.vue'
 const auth = useAuthStore()
 const notif = useNotificationStore()
 
-const transactions = ref([])
+const rentals = ref([])
 const loading = ref(true)
 const updatingId = ref(null)
 
+// Status persis sesuai enum di model Rental backend
 const statusLabel = {
   pending: 'Menunggu Persetujuan',
-  approved: 'Disetujui',
-  rejected: 'Ditolak',
-  returned: 'Selesai / Dikembalikan'
+  active: 'Sedang Berjalan',
+  completed: 'Selesai',
+  cancelled: 'Dibatalkan'
 }
 
 async function fetchHistory() {
   loading.value = true
   try {
-    const { data } = await transactionService.getHistory()
-    transactions.value = data.transactions || data
+    const { data } = auth.isPemilik
+      ? await transactionService.getOwnerRentals()
+      : await transactionService.getMyRentals()
+    rentals.value = data
   } finally {
     loading.value = false
   }
 }
 
-async function updateStatus(trx, status) {
-  updatingId.value = trx.id
+async function updateStatus(rental, status) {
+  updatingId.value = rental.id
   try {
-    await transactionService.updateStatus(trx.id, status)
-    notif.success(`Transaksi berhasil di-${statusLabel[status].toLowerCase()}.`)
+    await transactionService.updateStatus(rental.id, status)
+    notif.success(`Status berhasil diubah menjadi "${statusLabel[status]}".`)
     fetchHistory()
   } catch (e) {
     // unified handler
@@ -51,44 +54,32 @@ onMounted(fetchHistory)
     <LoadingSpinner v-if="loading" label="Memuat riwayat transaksi..." />
 
     <div v-else>
-      <div v-if="transactions.length === 0" class="card">Belum ada transaksi.</div>
+      <div v-if="rentals.length === 0" class="card">Belum ada transaksi.</div>
 
-      <div v-for="trx in transactions" :key="trx.id" class="card trx-card">
+      <div v-for="rental in rentals" :key="rental.id" class="card trx-card">
         <div class="trx-top">
-          <h3>{{ trx.item?.nama || trx.namaBarang }}</h3>
-          <span class="badge" :class="`badge-${trx.status}`">
-            {{ statusLabel[trx.status] || trx.status }}
+          <h3>{{ rental.item?.name }}</h3>
+          <span class="badge" :class="`badge-${rental.status === 'active' || rental.status === 'completed' ? 'approved' : rental.status === 'cancelled' ? 'rejected' : 'pending'}`">
+            {{ statusLabel[rental.status] || rental.status }}
           </span>
         </div>
-        <p class="trx-meta">
-          {{ trx.tanggalPinjam }} &rarr; {{ trx.tanggalKembali }}
-        </p>
-        <p v-if="trx.catatan" class="trx-note">Catatan: {{ trx.catatan }}</p>
+        <p class="trx-meta">{{ rental.start_date }} &rarr; {{ rental.end_date }} ({{ rental.duration_days }} hari)</p>
+        <p class="trx-meta">Total: Rp {{ Number(rental.total_cost).toLocaleString('id-ID') }}</p>
+        <p v-if="rental.notes" class="trx-note">Catatan: {{ rental.notes }}</p>
+        <p v-if="auth.isPemilik && rental.renter" class="trx-meta">Penyewa: {{ rental.renter.name }}</p>
 
-        <div v-if="auth.isPemilik && trx.status === 'pending'" class="trx-actions">
-          <button
-            class="btn btn-primary"
-            :disabled="updatingId === trx.id"
-            @click="updateStatus(trx, 'approved')"
-          >
+        <div v-if="auth.isPemilik && rental.status === 'pending'" class="trx-actions">
+          <button class="btn btn-primary" :disabled="updatingId === rental.id" @click="updateStatus(rental, 'active')">
             Setujui
           </button>
-          <button
-            class="btn btn-danger"
-            :disabled="updatingId === trx.id"
-            @click="updateStatus(trx, 'rejected')"
-          >
+          <button class="btn btn-danger" :disabled="updatingId === rental.id" @click="updateStatus(rental, 'cancelled')">
             Tolak
           </button>
         </div>
 
-        <div v-if="auth.isPemilik && trx.status === 'approved'" class="trx-actions">
-          <button
-            class="btn btn-secondary"
-            :disabled="updatingId === trx.id"
-            @click="updateStatus(trx, 'returned')"
-          >
-            Tandai Dikembalikan
+        <div v-if="auth.isPemilik && rental.status === 'active'" class="trx-actions">
+          <button class="btn btn-secondary" :disabled="updatingId === rental.id" @click="updateStatus(rental, 'completed')">
+            Tandai Selesai
           </button>
         </div>
       </div>
@@ -98,7 +89,7 @@ onMounted(fetchHistory)
 
 <style scoped>
 .trx-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
-.trx-meta { color: #666; font-size: 0.85rem; margin: 0.4rem 0; }
+.trx-meta { color: #666; font-size: 0.85rem; margin: 0.2rem 0; }
 .trx-note { font-size: 0.85rem; color: #444; }
 .trx-actions { display: flex; gap: 0.5rem; margin-top: 0.6rem; flex-wrap: wrap; }
 </style>

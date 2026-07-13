@@ -9,7 +9,8 @@ const props = defineProps({ id: { type: String, default: null } })
 const router = useRouter()
 const notif = useNotificationStore()
 
-const form = ref({ nama: '', deskripsi: '', stok: 1, hargaSewa: 0 })
+// Nama field di sini persis sama dengan model Item di backend
+const form = ref({ name: '', description: '', category: '', stock: 1, price_per_day: 0 })
 const loading = ref(false)
 const submitting = ref(false)
 const isEdit = !!props.id
@@ -19,7 +20,13 @@ async function loadItem() {
   loading.value = true
   try {
     const { data } = await itemService.getById(props.id)
-    form.value = { nama: data.nama, deskripsi: data.deskripsi, stok: data.stok, hargaSewa: data.hargaSewa }
+    form.value = {
+      name: data.name,
+      description: data.description || '',
+      category: data.category || '',
+      stock: data.stock,
+      price_per_day: data.price_per_day
+    }
   } finally {
     loading.value = false
   }
@@ -53,19 +60,23 @@ onMounted(loadItem)
     <form v-else @submit.prevent="handleSubmit">
       <div class="form-group">
         <label>Nama Barang</label>
-        <input v-model="form.nama" required />
+        <input v-model="form.name" required />
+      </div>
+      <div class="form-group">
+        <label>Kategori (opsional)</label>
+        <input v-model="form.category" placeholder="mis. Perkemahan, Elektronik" />
       </div>
       <div class="form-group">
         <label>Deskripsi</label>
-        <textarea v-model="form.deskripsi" rows="3"></textarea>
+        <textarea v-model="form.description" rows="3"></textarea>
       </div>
       <div class="form-group">
         <label>Stok</label>
-        <input type="number" min="0" v-model.number="form.stok" required />
+        <input type="number" min="0" v-model.number="form.stock" required />
       </div>
       <div class="form-group">
         <label>Harga Sewa (per hari)</label>
-        <input type="number" min="0" v-model.number="form.hargaSewa" required />
+        <input type="number" min="0" v-model.number="form.price_per_day" required />
       </div>
       <div class="modal-actions">
         <router-link class="btn btn-secondary" to="/items">Batal</router-link>
